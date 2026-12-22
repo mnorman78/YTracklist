@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+build/
+YTracklist.app/
+.DS_Store
+auth.json

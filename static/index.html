@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YTracklist</title>
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f6f5,#121615);--panel:light-dark(#fff,#1a201e);--ink:light-dark(#17211e,#e8eeeb);
+ --soft:light-dark(#55635e,#9dada6);--line:light-dark(#d8dfdc,#2e3835);
+ --accent:light-dark(#0b6b57,#5fd0b3);--on:light-dark(#fff,#08251e);
+ --warn:light-dark(#8a5200,#f0b45c);--bad:light-dark(#ae2f2f,#ff9a90)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main,header{max-width:880px;margin:auto;padding:0 20px}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:20px;padding-bottom:20px}
+h1{font-size:20px;margin:0}
+h2{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+p{margin:0 0 16px;max-width:62ch}
+.soft{color:var(--soft)} small,.small{font-size:14px}
+main{padding-bottom:120px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:28px;margin-bottom:20px}
+button,.button{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:none;color:var(--ink);padding:9px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover{border-color:var(--soft)}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button:disabled{opacity:.5;cursor:default}
+.link{border:0;padding:4px;color:var(--accent);font-size:14px}
+a:not(.button):not(.name){color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],textarea{font:inherit;width:100%;padding:11px 12px;border:1px solid var(--soft);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:18px;height:18px;margin:0;flex:none}
+textarea{font:13px/1.4 ui-monospace,monospace;height:110px;resize:vertical}
+label.field{font-weight:600;display:block;margin-bottom:6px}
+#drop{border:2px dashed var(--soft);border-radius:10px;padding:44px 20px;text-align:center}
+#drop.over{border-color:var(--accent);background:var(--bg)}
+#drop p{margin:12px auto 0}
+fieldset{border:0;padding:0;margin:22px 0}
+legend{font-weight:600;padding:0;margin-bottom:8px}
+.choices{display:flex;flex-wrap:wrap;gap:10px 24px}
+.choices label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.error{color:var(--bad);margin:12px 0 0}
+progress{width:100%;height:6px;accent-color:var(--accent);margin:8px 0 0}
+ol#tracks{list-style:none;margin:16px 0 0;padding:0}
+#tracks>li{border-top:1px solid var(--line);padding:12px 0}
+.track{display:grid;grid-template-columns:18px 44px minmax(0,1fr) auto auto;gap:14px;align-items:center}
+.track img,.blank{width:44px;height:44px;border-radius:4px;object-fit:cover;background:var(--line)}
+.name{font-weight:600;overflow-wrap:anywhere}
+.track .small{overflow-wrap:anywhere}
+.time{font-variant-numeric:tabular-nums;color:var(--soft);font-size:14px}
+.off .name,.off img{opacity:.55}
+.possible{color:var(--warn)} .none,.failed{color:var(--bad)}
+.current{background:var(--bg);box-shadow:0 0 0 8px var(--bg),0 0 0 10px var(--accent);border-radius:2px}
+#tracks>li{scroll-margin:24px 0 120px}
+.settle{font-size:14px;padding:4px 12px;margin-top:6px}
+#filter{margin-top:14px} #filter button{font-size:14px;padding:6px 14px}
+#filter [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.options{margin:12px 0 4px 32px;padding:14px;background:var(--bg);border-radius:8px}
+.options ul{list-style:none;margin:10px 0 0;padding:0}
+.options li{display:flex;gap:12px;align-items:center;padding:7px 0}
+.options li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.options form{display:flex;gap:8px}
+#bar{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--line)}
+#bar>div{max-width:880px;margin:auto;padding:14px 20px;display:flex;gap:8px 16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#bar .error{margin:0;width:100%}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:28px;width:min(600px,calc(100vw - 32px))}
+dialog::backdrop{background:#0009}
+dialog ol{padding-left:22px} dialog li{margin-bottom:8px}
+@media(max-width:600px){section{padding:20px}.track{grid-template-columns:18px 44px minmax(0,1fr) auto;gap:10px}.time{display:none}.options{margin-left:0}}
+</style>
+
+<header><h1>YTracklist</h1>
+ <div class="row small"><span id="who" class="soft">Checking account…</span>
+ <button id="connect" class="link" hidden>Connect YouTube Music</button>
+ <button id="disconnect" class="link" hidden>Disconnect</button></div></header>
+<main>
+<section id="stepFile">
+ <h2>Turn a song list into a YouTube Music playlist</h2>
+ <p class="soft">Choose a .txt, .md or .csv file with one song per line or row.</p>
+ <div id="drop"><button class="primary" id="pick">Choose a file</button><p class="soft small">or drop it here</p>
+ <input type="file" id="file" accept=".txt,.md,.markdown,.csv" hidden></div>
+ <p class="error" id="fileError" role="alert" hidden></p>
+</section>
+
+<section id="stepName" hidden>
+ <p class="soft small" id="found"></p>
+ <form id="nameForm">
+ <h2><label for="name">What should the playlist be called?</label></h2>
+ <input type="text" id="name" maxlength="150" autocomplete="off" required>
+ <fieldset><legend>Who can see it?</legend><div class="choices">
+  <label><input type="radio" name="privacy" value="PRIVATE" checked>Private: only you</label>
+  <label><input type="radio" name="privacy" value="UNLISTED">Unlisted: anyone with the link</label>
+  <label><input type="radio" name="privacy" value="PUBLIC">Public: everyone</label></div></fieldset>
+ <div class="row"><button class="primary">Find songs</button><button type="button" class="restart">Choose another file</button></div>
+ <p class="error" id="nameError" role="alert" hidden></p>
+ </form>
+</section>
+
+<section id="stepReview" hidden>
+ <h2 id="title"></h2>
+ <div class="row"><span class="soft small" id="privacyLabel"></span><button class="link" id="rename">Edit name or privacy</button></div>
+ <p class="small" id="summary" role="status" style="margin:12px 0 0"></p><progress id="progress"></progress>
+ <div class="row" id="filter" role="group" aria-label="Show" hidden><button id="showAll"></button><button id="showReview"></button></div>
+ <ol id="tracks"></ol>
+</section>
+
+<section id="stepDone" hidden>
+ <h2 id="doneTitle" tabindex="-1"></h2><p id="doneText"></p>
+ <ul id="doneFailed" class="small"></ul>
+ <div class="row"><a class="button primary" id="open" target="_blank" rel="noopener">Open in YouTube Music</a><button class="restart">Make another playlist</button></div>
+</section>
+</main>
+
+<div id="bar" hidden><div><p class="error" id="createError" role="alert" hidden></p>
+ <span id="count" class="small"></span><span class="row"><button id="next" hidden></button><button class="primary" id="create"></button></span></div></div>
+
+<dialog id="auth" aria-labelledby="authTitle"><h2 id="authTitle">Connect YouTube Music</h2>
+ <p class="soft">YouTube Music has no public sign-in for apps like this, so you copy one request from your own signed-in browser.</p>
+ <ol><li>In Chrome or Firefox, open <a href="https://music.youtube.com" target="_blank" rel="noopener">music.youtube.com</a> and sign in.</li>
+ <li>Press <b>⌥⌘I</b> to open developer tools, then choose the <b>Network</b> tab. Keep it open, because it only lists what happens from now on.</li>
+ <li>Type <b>youtubei</b> in the Network tab's filter box and set the type filter beside or below it to <b>All</b>. Then press <b>⌘R</b> to reload the page.</li>
+ <li>Several requests appear. Right-click any one of them, then choose <b>Copy → Copy as cURL</b>. If one doesn't work, try another.</li></ol>
+ <form id="authForm"><label class="field" for="request">Paste it here</label>
+ <textarea id="request" required spellcheck="false" autocomplete="off"></textarea>
+ <p class="small soft" style="margin-top:10px">This text works like a password for your Google account, so don't share it. It's saved only on this computer, in ~/.ytracklist, and sent only to YouTube Music. Disconnect deletes it.</p>
+ <div class="row"><button class="primary" id="authGo">Connect</button><button type="button" id="authCancel">Cancel</button></div>
+ <p class="error" id="authError" role="alert" hidden></p></form></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const PRIVACY = {PRIVATE:"Private", UNLISTED:"Unlisted", PUBLIC:"Public"};
+let tracks = [], run = 0, reviewOnly = false, current = null, connected = false, creating = false, afterConnect = null;
+
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(k => k != null)); return n;
+}
+async function api(path, data = {}) {
+  let r;
+  try { r = await fetch("/api/" + path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)}); }
+  catch { throw Error("YTracklist isn't running. Start it again, then retry."); }
+  const body = await r.json();
+  if (!r.ok) throw Error(body.error);
+  return body;
+}
+function fail(id, message) { $(id).textContent = message || ""; $(id).hidden = !message; }
+function show(...ids) {
+  for (const s of ["stepFile","stepName","stepReview","stepDone","bar"]) $(s).hidden = !ids.includes(s);
+}
+const privacy = () => document.querySelector("[name=privacy]:checked").value;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Account
+function setAccount(s) {
+  connected = s.connected;
+  $("who").textContent = connected ? `Connected as ${s.name}` : s.problem || "Not connected";
+  $("connect").hidden = connected; $("disconnect").hidden = !connected;
+  renderBar();
+}
+function openAuth(next = null) { afterConnect = next; fail("authError"); $("auth").showModal(); $("request").focus(); }
+$("connect").onclick = () => openAuth();
+$("authCancel").onclick = () => $("auth").close();
+$("auth").onclose = () => { $("request").value = ""; };
+$("disconnect").onclick = async () => setAccount(await api("disconnect"));
+$("authForm").onsubmit = async e => {
+  e.preventDefault(); fail("authError");
+  $("authGo").disabled = true; $("authGo").textContent = "Connecting…";
+  try {
+    setAccount(await api("connect", {request: $("request").value}));
+    const next = afterConnect; $("auth").close(); if (next) next();
+  } catch (err) { fail("authError", err.message); }
+  $("authGo").disabled = false; $("authGo").textContent = "Connect";
+};
+
+// File
+function decode(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(buf);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(buf);
+  try { return new TextDecoder("utf-8", {fatal:true}).decode(buf); }
+  catch { return new TextDecoder("windows-1252").decode(buf); }
+}
+async function load(file) {
+  if (!file) return;
+  fail("fileError");
+  try {
+    if (file.size > 2e6) throw Error("That file is too large. The limit is 2 MB.");
+    const {tracks: parsed} = await api("parse", {filename:file.name, text:decode(await file.arrayBuffer())});
+    run++; reviewOnly = false; current = null;
+    tracks = parsed.map(p => ({parsed:p, state:"waiting", choice:null, options:[], on:false}));
+    $("tracks").replaceChildren(...tracks.map(t => t.node = el("li")));
+    tracks.forEach(render);
+    $("found").textContent = `${plural(tracks.length, "song")} in ${file.name}` +
+      (tracks.length > 5000 ? ". YouTube Music playlists hold 5,000 songs, so you'll need to leave some out." : "");
+    $("name").value = ""; document.querySelector("[value=PRIVATE]").checked = true;
+    show("stepName"); $("name").focus();
+  } catch (err) { fail("fileError", err.message); }
+  $("file").value = "";
+}
+$("pick").onclick = () => $("file").click();
+$("file").onchange = e => load(e.target.files[0]);
+addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) $("drop").classList.remove("over"); });
+addEventListener("drop", e => {
+  e.preventDefault(); $("drop").classList.remove("over");
+  if (!$("stepFile").hidden) load(e.dataTransfer.files[0]);
+});
+document.querySelectorAll(".restart").forEach(b => b.onclick = () => { run++; tracks = []; show("stepFile"); });
+
+// Name and privacy
+$("nameForm").onsubmit = e => {
+  e.preventDefault();
+  const name = $("name").value.trim();
+  if (!name || /[<>]/.test(name)) return fail("nameError", name ? "Names can't contain < or >." : "Give the playlist a name.");
+  fail("nameError"); fail("createError");
+  $("title").textContent = name; $("privacyLabel").textContent = PRIVACY[privacy()];
+  show("stepReview", "bar"); renderBar(); scrollTo(0, 0);
+  findAll();
+};
+$("rename").onclick = () => { show("stepName"); $("name").focus(); };
+
+// Matching
+async function find(t, mine) {
+  t.state = "searching"; render(t);
+  try {
+    const m = await api("match", {track:t.parsed});
+    if (mine !== run) return;
+    Object.assign(t, {state:m.status, choice:m.choice, options:m.options, on:m.status === "good" || m.status === "possible"});
+  } catch { if (mine !== run) return; t.state = "failed"; }
+  render(t); renderBar();
+}
+async function findAll() {
+  const mine = run, queue = tracks.filter(t => t.state === "waiting");
+  await Promise.all(Array.from({length:4}, async () => {
+    while (queue.length && mine === run) await find(queue.shift(), mine);
+  }));
+}
+const describe = r => [r.artists.join(", "), r.album, r.kind === "video" ? "Video" : ""].filter(Boolean).join(" · ");
+const thumb = r => r?.thumbnail ? el("img", {src:r.thumbnail, alt:"", loading:"lazy", referrerPolicy:"no-referrer"}) : el("span", {className:"blank"});
+const NOTES = {possible:"Check this one", none:"No close match", failed:"Search failed", skipped:"Left out", searching:"Searching…", waiting:"Waiting"};
+
+function render(t) {
+  const c = t.choice, busy = isBusy(t);
+  const box = el("input", {type:"checkbox", checked:t.on, disabled:!c, ariaLabel:`Include ${c ? c.title : t.parsed.raw}`});
+  box.onchange = () => settle(t, {on:box.checked}, "input");
+  const source = el("div", {className:"small soft"}, "From file: " + t.parsed.raw);
+  const note = NOTES[t.state] && el("span", {className:"small " + t.state}, NOTES[t.state]);
+  const decide = needsReview(t) && el("button", {className:"settle", textContent:t.state === "possible" ? "Looks right" : "Leave out"});
+  if (decide) {
+    decide.setAttribute("aria-label", `${decide.textContent}: ${t.parsed.raw}`);
+    decide.onclick = () => settle(t, {on:t.state === "possible"});
+  }
+  const verdict = note && el("div", {}, note, decide ? el("br") : null, decide || null);
+  const info = c
+    ? el("div", {}, el("a", {className:"name", textContent:c.title, href:"https://music.youtube.com/watch?v=" + c.videoId, target:"_blank", rel:"noopener", style:"color:inherit"}),
+        el("div", {className:"small"}, describe(c)), source, verdict || null)
+    : el("div", {}, el("div", {className:"name"}, t.parsed.raw), verdict || null);
+  const action = el("button", {className:"link", disabled:busy, textContent:t.state === "failed" ? "Retry" : t.open ? "Close" : "Change"});
+  action.setAttribute("aria-label", `${action.textContent} ${t.parsed.raw}`);
+  action.onclick = () => { if (t.state === "failed") return find(t, run); t.open = !t.open; render(t); t.node.querySelector(t.open ? ".options input" : ".link").focus(); };
+  const row = el("div", {className:"track" + (t.on || busy ? "" : " off")}, box, thumb(c), info, el("span", {className:"time"}, c?.duration || ""), action);
+  t.node.replaceChildren(row);
+  if (t.open) t.node.append(chooser(t));
+}
+function chooser(t) {
+  const input = el("input", {type:"text", value:t.term ?? t.parsed.query, ariaLabel:"Search YouTube Music or paste a link"});
+  const go = el("button", {textContent:"Search"}), error = el("p", {className:"error small", hidden:true});
+  error.setAttribute("role", "alert");
+  const form = el("form", {}, input, go), mine = run;
+  form.onsubmit = async e => {
+    e.preventDefault(); go.disabled = true; error.hidden = true; t.term = input.value;
+    try {
+      const {options} = await api("search", {query:input.value});
+      if (mine !== run) return;
+      if (!options.length) throw Error("Nothing found. Try different words.");
+      t.options = options; render(t); t.node.querySelector(".options input").focus();
+    } catch (err) { error.textContent = err.message; error.hidden = false; go.disabled = false; }
+  };
+  const list = el("ul", {}, ...t.options.map(o => {
+    const use = el("button", {className:"link", textContent:o.videoId === t.choice?.videoId && t.on ? "Selected" : "Use this"});
+    use.setAttribute("aria-label", `${use.textContent}: ${o.title}, ${describe(o)}`);
+    use.onclick = () => settle(t, {choice:o, on:true});
+    return el("li", {}, el("div", {className:"small"}, el("b", {}, o.title), el("br"), describe(o)), el("span", {className:"time"}, o.duration), use);
+  }));
+  return el("div", {className:"options"}, form, error, list);
+}
+// Review
+const isBusy = t => t.state === "waiting" || t.state === "searching";
+const needsReview = t => ["possible", "none", "failed"].includes(t.state);
+function settle(t, changes, focus = ".link") {  // the user has decided on this song
+  const filtered = reviewOnly;
+  Object.assign(t, changes, {open:false});
+  t.state = t.on ? "good" : "skipped";
+  render(t); renderBar();
+  if (filtered && !reviewOnly) t.node.scrollIntoView({block:"center"});  // back to the full list
+  if (!t.node.hidden) t.node.querySelector(focus).focus({preventScroll:true});
+  else if (tracks.some(needsReview)) goTo(nextToReview(t));
+}
+function nextToReview(after) {
+  const start = tracks.indexOf(after) + 1;
+  return [...tracks.slice(start), ...tracks.slice(0, start)].find(needsReview);
+}
+function goTo(t) {
+  if (!t) return;
+  current?.node.classList.remove("current");
+  current = t; t.node.classList.add("current");
+  if (t.state === "none" && !t.open) { t.open = true; render(t); }
+  t.node.scrollIntoView({block:t.open ? "start" : "center"});
+  t.node.querySelector(".settle").focus({preventScroll:true});
+}
+function setFilter(on) { reviewOnly = on; renderBar(); }
+$("next").onclick = () => goTo(nextToReview(current));
+$("showAll").onclick = () => setFilter(false);
+$("showReview").onclick = () => setFilter(true);
+
+const chosen = () => [...new Set(tracks.filter(t => t.on && t.choice).map(t => t.choice.videoId))];
+function renderBar() {
+  if (!tracks.length) return;
+  const left = tracks.filter(t => isBusy(t)).length, n = chosen().length;
+  const tally = s => tracks.filter(t => t.state === s).length;
+  $("progress").hidden = !left; $("progress").max = tracks.length; $("progress").value = tracks.length - left;
+  $("summary").textContent = left ? `Finding songs: ${tracks.length - left} of ${tracks.length}`
+    : [`${tally("good")} matched`, tally("possible") && `${tally("possible")} to check`, tally("none") && `${tally("none")} without a close match`, tally("failed") && `${tally("failed")} failed`, tally("skipped") && `${tally("skipped")} left out`].filter(Boolean).join(", ");
+  const review = tracks.filter(needsReview).length;
+  if (!left && !review) reviewOnly = false;
+  if (current && !needsReview(current)) current.node.classList.remove("current");
+  for (const t of tracks) t.node.hidden = reviewOnly && !needsReview(t) && !isBusy(t);
+  $("filter").hidden = !reviewOnly && (left > 0 || !review);
+  $("showAll").textContent = `All (${tracks.length})`; $("showReview").textContent = `Needs review (${review})`;
+  $("showAll").setAttribute("aria-pressed", !reviewOnly); $("showReview").setAttribute("aria-pressed", reviewOnly);
+  $("next").hidden = left > 0 || !review; $("next").textContent = `Review next (${review} left)`;
+  const repeats = tracks.filter(t => t.on && t.choice).length - n;
+  $("count").textContent = `${plural(n, "song")} selected` + (repeats ? ` (${plural(repeats, "repeat")} left out)` : "");
+  $("create").disabled = creating || left > 0 || !n;
+  $("create").textContent = creating ? "Creating…" : connected ? `Create ${PRIVACY[privacy()].toLowerCase()} playlist` : "Connect and create playlist";
+}
+
+// Create
+async function create() {
+  if (creating) return;
+  creating = true; fail("createError"); renderBar(); $("rename").disabled = true;
+  const name = $("name").value.trim();
+  try {
+    const r = await api("create", {name, privacy:privacy(), videoIds:chosen()});
+    $("doneTitle").textContent = r.failed.length ? `“${name}” was created, but some songs are missing` : `“${name}” is ready`;
+    $("doneText").textContent = `${plural(r.added, "song")} added to your ${PRIVACY[privacy()].toLowerCase()} playlist.` +
+      (r.interrupted ? " The connection dropped partway, so check the playlist for these songs before adding them yourself:" : r.failed.length ? " YouTube Music refused these:" : "");
+    $("doneFailed").replaceChildren(...r.failed.map(id => { const c = tracks.find(t => t.choice?.videoId === id).choice; return el("li", {}, `${c.title} – ${c.artists.join(", ")}`); }));
+    $("open").href = r.url; show("stepDone"); $("doneTitle").focus();
+  } catch (err) { fail("createError", err.message); }
+  creating = false; $("rename").disabled = false; renderBar();
+}
+$("create").onclick = () => connected ? create() : openAuth(create);
+
+api("status").then(setAccount, err => { $("who").textContent = err.message; });
+</script>
+</html>
