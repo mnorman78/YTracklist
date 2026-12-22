@@ -39,3 +39,7 @@ To run without the app, use `./start.command`, which opens YTracklist in your br
 ## Tests
 
 `.venv/bin/python -m unittest discover -s tests`
+
+## License
+
+YTracklist is available under the [MIT license](LICENSE).
